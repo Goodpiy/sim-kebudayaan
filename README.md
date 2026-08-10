@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # SIM-BUDAYA
 **Sistem Simulator & Modeler Proteksi Bencana Cagar Budaya Nusantara**
 Pusat Data dan Informasi Kebudayaan (Pusdatin) — Kemenbud, standar SPBE.
@@ -70,3 +71,7 @@ Karena database masih kosong saat pertama dijalankan, gunakan menu
   respons JSON/HTML yang rapi, bukan traceback mentah.
 - **Ringan di laptop low-spec**: tanpa Node.js/bundler — Tailwind, Leaflet,
   Alpine.js, dan Chart.js semua dimuat lewat CDN.
+=======
+# sim-kebudayaan
+SIM-BUDAYA: sistem digital untuk melindungi cagar budaya Nusantara dari bencana. Memetakan aset budaya, mensimulasikan dampak bencana secara spasial, dan menghasilkan SOP evakuasi otomatis — membantu Pusdatin Kebudayaan &amp; BPBD mengambil keputusan mitigasi lebih cepat dan berbasis data, demi menjaga warisan budaya bangsa tetap lestari.
+>>>>>>> c04839c5b26a5ca24f0dd79181fc612d0207b041
