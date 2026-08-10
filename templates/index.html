@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-navy">Dashboard {{ APP_NAME }}</h1>
+  <p class="text-slate-500 text-sm">{{ APP_FULLNAME }}</p>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  {% set cards = [
+    ('Total Aset Cagar Budaya', stats.get('total_aset', 0), 'bg-navy', 'text-white'),
+    ('Aset Status Bahaya', stats.get('total_bahaya', 0), 'bg-red-500', 'text-white'),
+    ('Aset Status Waspada', stats.get('total_waspada', 0), 'bg-gold', 'text-white'),
+    ('Simulasi Dijalankan', stats.get('total_simulasi', 0), 'bg-teal', 'text-white'),
+  ] %}
+  {% for label, value, bg, text in cards %}
+  <div class="glass rounded-2xl p-5 shadow-sm hover:shadow-md transition">
+    <p class="text-xs font-medium text-slate-500 mb-2">{{ label }}</p>
+    <div class="flex items-end justify-between">
+      <span class="text-3xl font-bold text-navy">{{ value }}</span>
+      <span class="w-9 h-9 rounded-lg {{ bg }} {{ text }} flex items-center justify-center text-xs font-bold">SB</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="glass rounded-2xl p-5 shadow-sm">
+  <h2 class="font-semibold text-navy mb-4">Aset Perlu Perhatian</h2>
+  {% if aset_terbaru %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-left text-slate-500 border-b border-slate-200">
+          <th class="py-2 font-medium">Nama Situs</th>
+          <th class="py-2 font-medium">Provinsi</th>
+          <th class="py-2 font-medium">Status</th>
+          <th class="py-2 font-medium">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for aset in aset_terbaru %}
+        <tr class="border-b border-slate-100 hover:bg-white/60">
+          <td class="py-2.5">{{ aset.nama_situs }}</td>
+          <td class="py-2.5 text-slate-500">{{ aset.provinsi }}</td>
+          <td class="py-2.5">
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold {{ 'badge-bahaya' if aset.status_risiko == 'Bahaya' else 'badge-waspada' }}">
+              {{ aset.status_risiko }}
+            </span>
+          </td>
+          <td class="py-2.5">
+            <a href="{{ url_for('asset.detail', asset_id=aset.id) }}" class="text-teal font-medium hover:underline">Detail →</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-slate-400 text-sm">Belum ada aset berisiko. Jalankan simulasi di menu Simulator Bencana.</p>
+  {% endif %}
+</div>
+{% endblock %}

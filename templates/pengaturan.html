@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Pengaturan Sistem{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-5">
+  <h1 class="text-2xl font-bold text-navy">Pengaturan Sistem</h1>
+  <a href="{{ url_for('main.kelola_user') }}" class="flex items-center gap-2 bg-navy text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-md hover:opacity-90">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+    </svg>
+    Kelola Pengguna
+  </a>
+</div>
+
+<!-- System Info Cards -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+  {% set info_cards = [
+    ('Ukuran Database', (info.get('db_size_kb', 0) ~ ' KB') if info else '-', 'bg-navy'),
+    ('Total Backup', info.get('jumlah_backup', 0) if info else 0, 'bg-teal'),
+    ('File PDF Sementara', info.get('jumlah_pdf_temp', 0) if info else 0, 'bg-gold'),
+    ('Total Log Audit', info.get('total_log', 0) if info else 0, 'bg-navy-light'),
+  ] %}
+  {% for label, value, bg in info_cards %}
+  <div class="glass rounded-2xl p-4 shadow-sm">
+    <p class="text-xs font-medium text-slate-500 mb-2">{{ label }}</p>
+    <span class="text-2xl font-bold text-navy">{{ value }}</span>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+  <!-- System Maintenance -->
+  <div class="glass rounded-2xl p-5 shadow-sm space-y-3">
+    <h2 class="font-semibold text-navy mb-1">System Maintenance</h2>
+
+    <div>
+      <p class="text-xs text-slate-500 mb-2">Backup seluruh database SQLite dengan sekali klik.</p>
+      <button onclick="backupDb()" class="w-full bg-navy text-white text-sm font-semibold py-2.5 rounded-lg hover:opacity-90">
+        Backup Database Sekarang
+      </button>
+    </div>
+
+    <div class="pt-3 border-t border-slate-200">
+      <p class="text-xs text-slate-500 mb-2">Restore database dari file backup (.db). Data saat ini akan otomatis di-backup dulu.</p>
+      <input type="file" id="restoreFile" accept=".db" class="w-full text-xs mb-2">
+      <button onclick="restoreDb()" class="w-full bg-gold text-white text-sm font-semibold py-2.5 rounded-lg hover:opacity-90">
+        Restore Database
+      </button>
+    </div>
+
+    <div class="pt-3 border-t border-slate-200">
+      <p class="text-xs text-slate-500 mb-2">Hapus file PDF SOP sementara ({{ info.get('jumlah_pdf_temp', 0) if info else 0 }} file) untuk hemat ruang disk.</p>
+      <button onclick="clearTemp()" class="w-full bg-red-600 text-white text-sm font-semibold py-2.5 rounded-lg hover:opacity-90">
+        Bersihkan File Sementara
+      </button>
+    </div>
+
+    <div class="pt-3 border-t border-slate-200 text-xs text-slate-500 space-y-1">
+      <p>Mode Jurnal: <span class="font-semibold text-teal">{{ info.get('journal_mode', 'WAL') if info else 'WAL' }}</span></p>
+      <p>Timeout Koneksi: <span class="font-semibold">{{ info.get('db_timeout', 10) if info else 10 }} detik</span></p>
+      <p>Total Pengguna: <span class="font-semibold">{{ info.get('total_user', 0) if info else 0 }}</span></p>
+    </div>
+  </div>
+
+  <!-- Audit Trail -->
+  <div class="lg:col-span-2 glass rounded-2xl p-5 shadow-sm">
+    <h2 class="font-semibold text-navy mb-3">Audit Trail (Log Sistem)</h2>
+    <div class="overflow-x-auto max-h-[480px] overflow-y-auto">
+      <table class="w-full text-xs">
+        <thead class="sticky top-0 bg-white/80">
+          <tr class="text-left text-slate-500 border-b border-slate-200">
+            <th class="py-2 font-medium">Waktu</th>
+            <th class="py-2 font-medium">Pengguna</th>
+            <th class="py-2 font-medium">Aksi</th>
+            <th class="py-2 font-medium">Entitas</th>
+            <th class="py-2 font-medium">Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr class="border-b border-slate-100">
+            <td class="py-2 text-slate-500 whitespace-nowrap">{{ log.created_at }}</td>
+            <td class="py-2">{{ log.username or 'Sistem' }}</td>
+            <td class="py-2 font-semibold text-teal">{{ log.aksi }}</td>
+            <td class="py-2">{{ log.entitas }}</td>
+            <td class="py-2 text-slate-500">{{ log.detail }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada aktivitas tercatat.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function backupDb() {
+  const ok = await confirmModal(
+    'Backup Database',
+    'Sistem akan membuat salinan database saat ini. Lanjutkan?',
+    { confirmLabel: 'Ya, Backup' }
+  );
+  if (!ok) return;
+
+  try {
+    const res = await fetch("{{ url_for('main.backup_database') }}", { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`Backup berhasil: ${data.file}`);
+      setTimeout(() => location.reload(), 1200);
+    } else {
+      showToast(data.error || 'Backup gagal', 'error');
+    }
+  } catch (e) {
+    showToast('Gagal terhubung ke server', 'error');
+  }
+}
+
+async function restoreDb() {
+  const fileInput = document.getElementById('restoreFile');
+  if (!fileInput.files.length) {
+    showToast('Pilih file backup (.db) terlebih dahulu', 'error');
+    return;
+  }
+
+  const ok = await confirmModal(
+    'Restore Database',
+    'Data saat ini akan DITIMPA oleh file backup yang dipilih. Sistem akan membuat salinan cadangan otomatis sebelum menimpa. Lanjutkan?',
+    { confirmLabel: 'Ya, Restore', danger: true }
+  );
+  if (!ok) return;
+
+  try {
+    const formData = new FormData();
+    formData.append('backup_file', fileInput.files[0]);
+    const res = await fetch("{{ url_for('main.restore_database') }}", { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Restore berhasil. Memuat ulang halaman...');
+      setTimeout(() => location.reload(), 1200);
+    } else {
+      showToast(data.error || 'Restore gagal', 'error');
+    }
+  } catch (e) {
+    showToast('Gagal terhubung ke server', 'error');
+  }
+}
+
+async function clearTemp() {
+  const ok = await confirmModal(
+    'Bersihkan File Sementara',
+    'Seluruh file PDF SOP sementara akan dihapus permanen dari server. Lanjutkan?',
+    { confirmLabel: 'Ya, Hapus', danger: true }
+  );
+  if (!ok) return;
+
+  try {
+    const res = await fetch("{{ url_for('main.clear_temp_files') }}", { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`${data.dihapus} file sementara dihapus`);
+      setTimeout(() => location.reload(), 1200);
+    } else {
+      showToast(data.error || 'Gagal membersihkan file', 'error');
+    }
+  } catch (e) {
+    showToast('Gagal terhubung ke server', 'error');
+  }
+}
+</script>
+{% endblock %}

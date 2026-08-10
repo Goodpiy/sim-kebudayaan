@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% block title %}Simulator Bencana{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+<style>
+  .leaflet-control-layers { border-radius: 12px !important; overflow: hidden; }
+  .marker-cluster-aman { background-color: rgba(22, 163, 74, 0.5); }
+  .marker-cluster-aman div { background-color: rgba(22, 163, 74, 0.8); color: #fff; }
+  .marker-cluster-waspada { background-color: rgba(217, 119, 6, 0.5); }
+  .marker-cluster-waspada div { background-color: rgba(217, 119, 6, 0.8); color: #fff; }
+  .marker-cluster-bahaya { background-color: rgba(220, 38, 38, 0.5); }
+  .marker-cluster-bahaya div { background-color: rgba(220, 38, 38, 0.8); color: #fff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-5">
+  <h1 class="text-2xl font-bold text-navy">Simulator Bencana Interaktif</h1>
+  <p class="text-slate-500 text-sm">Klik pada peta untuk menentukan titik pusat bencana, lalu jalankan simulasi.</p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
+
+  <!-- Panel Kontrol -->
+  <div class="lg:col-span-1 glass rounded-2xl p-5 shadow-sm h-fit">
+    <h2 class="font-semibold text-navy mb-4 flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-teal"></span> Parameter Simulasi
+    </h2>
+
+    <div class="space-y-4" x-data="simulatorPanel()">
+      <div>
+        <label class="text-xs font-medium text-slate-500">Jenis Bencana</label>
+        <select x-model="jenisBencana" class="w-full mt-1 rounded-lg border-slate-200 text-sm focus:ring-teal focus:border-teal">
+          <option>Gempa</option>
+          <option>Tsunami</option>
+          <option>Banjir</option>
+          <option>Longsor</option>
+          <option>Kebakaran</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="text-xs font-medium text-slate-500">Radius Dampak: <span x-text="radius"></span> km</label>
+        <input type="range" min="1" max="10" step="1" x-model="radius" class="w-full accent-teal">
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs font-medium text-slate-500">Latitude</label>
+          <input type="text" x-model="lat" readonly class="w-full mt-1 rounded-lg border-slate-200 text-xs bg-slate-50">
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-500">Longitude</label>
+          <input type="text" x-model="lon" readonly class="w-full mt-1 rounded-lg border-slate-200 text-xs bg-slate-50">
+        </div>
+      </div>
+
+      <button @click="jalankanSimulasi()" :disabled="!lat || loading"
+              class="w-full bg-gradient-to-r from-teal to-teal-light text-white text-sm font-semibold py-2.5 rounded-lg shadow-md hover:opacity-90 disabled:opacity-40 transition">
+        <span x-show="!loading">Jalankan Simulasi</span>
+        <span x-show="loading">Memproses...</span>
+      </button>
+
+      <p class="text-[11px] text-slate-400 text-center" x-show="!lat">Klik peta untuk memilih titik pusat</p>
+
+      <div x-show="hasil" x-cloak class="pt-3 border-t border-slate-200 space-y-2">
+        <p class="text-xs font-semibold text-navy">Hasil: <span x-text="hasil?.jumlah_terdampak"></span> aset terdampak</p>
+        <template x-for="a in hasil?.aset_terdampak" :key="a.asset_id">
+          <div class="text-xs bg-white/70 rounded-lg p-2 flex justify-between items-center">
+            <span x-text="a.nama_situs"></span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                  :class="a.status === 'Bahaya' ? 'badge-bahaya' : a.status === 'Waspada' ? 'badge-waspada' : 'badge-aman'"
+                  x-text="a.status"></span>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Kontrol Layer Analitik -->
+    <div class="pt-4 mt-4 border-t border-slate-200 space-y-3" x-data="{ heatmapOn: false, clusterOn: true }">
+      <h3 class="text-xs font-semibold text-navy uppercase tracking-wide">Layer Analitik</h3>
+
+      <label class="flex items-center justify-between text-sm cursor-pointer">
+        <span class="text-slate-600">Heatmap Kerentanan</span>
+        <input type="checkbox" x-model="heatmapOn" @change="window.toggleHeatmap(heatmapOn)" class="accent-teal w-4 h-4">
+      </label>
+
+      <label class="flex items-center justify-between text-sm cursor-pointer">
+        <span class="text-slate-600">Kelompokkan Marker</span>
+        <input type="checkbox" x-model="clusterOn" @change="window.toggleCluster(clusterOn)" class="accent-teal w-4 h-4">
+      </label>
+    </div>
+  </div>
+
+  <!-- Peta -->
+  <div class="lg:col-span-3 glass rounded-2xl p-2 shadow-sm">
+    <div id="map" class="w-full h-[600px] rounded-xl z-0"></div>
+    <div class="flex items-center gap-4 mt-2 px-2 text-[11px] text-slate-500">
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#16A34A]"></span> Aman</span>
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#D97706]"></span> Waspada</span>
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#DC2626]"></span> Bahaya</span>
+      <span class="ml-auto">Ganti basemap lewat ikon layer di kanan atas peta</span>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>
+const daftarAset = {{ daftar_aset | tojson }};
+const warnaStatus = { Aman: '#16A34A', Waspada: '#D97706', Bahaya: '#DC2626' };
+const bobotHeat = { Aman: 0.2, Waspada: 0.6, Bahaya: 1.0 };
+
+function simulatorPanel() {
+  return {
+    jenisBencana: 'Gempa',
+    radius: 5,
+    lat: null,
+    lon: null,
+    loading: false,
+    hasil: null,
+
+    async jalankanSimulasi() {
+      if (!this.lat) return;
+      this.loading = true;
+      try {
+        const res = await fetch("{{ url_for('simulator.jalankan_simulasi') }}", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            latitude: parseFloat(this.lat),
+            longitude: parseFloat(this.lon),
+            radius_km: parseFloat(this.radius),
+            jenis_bencana: this.jenisBencana,
+          }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          this.hasil = data;
+          showToast(`Simulasi selesai: ${data.jumlah_terdampak} aset terdampak`);
+        } else {
+          showToast(data.error || 'Simulasi gagal', 'error');
+        }
+      } catch (e) {
+        showToast('Gagal terhubung ke server', 'error');
+      } finally {
+        this.loading = false;
+      }
+    }
+  }
+}
+
+// ══════════ Inisialisasi Peta + Multi-Basemap (Layer Toggle) ══════════
+const map = L.map('map', { zoomControl: true }).setView([-2.5, 118.0], 5);
+
+const layerStreet = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
+});
+
+const layerSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Tiles &copy; Esri', maxZoom: 18,
+});
+
+const layerTerrain = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenTopoMap contributors', maxZoom: 17,
+});
+
+layerStreet.addTo(map);
+
+L.control.layers(
+  { 'Jalan (Street)': layerStreet, 'Satelit': layerSatellite, 'Kontur (Terrain)': layerTerrain },
+  {},
+  { position: 'topright', collapsed: true }
+).addTo(map);
+
+// ══════════ Marker Clustering ══════════
+const clusterGroup = L.markerClusterGroup({
+  iconCreateFunction: function (cluster) {
+    const markers = cluster.getAllChildMarkers();
+    const adaBahaya = markers.some(m => m.options.statusRisiko === 'Bahaya');
+    const adaWaspada = markers.some(m => m.options.statusRisiko === 'Waspada');
+    const cls = adaBahaya ? 'marker-cluster-bahaya' : adaWaspada ? 'marker-cluster-waspada' : 'marker-cluster-aman';
+    return L.divIcon({
+      html: `<div><span>${cluster.getChildCount()}</span></div>`,
+      className: `marker-cluster ${cls}`,
+      iconSize: L.point(40, 40),
+    });
+  }
+});
+
+const markersLayer = L.layerGroup(); // dipakai saat clustering dimatikan
+const semuaMarker = [];
+
+daftarAset.forEach(aset => {
+  const marker = L.circleMarker([aset.latitude, aset.longitude], {
+    radius: 7,
+    fillColor: warnaStatus[aset.status_risiko] || '#0D9488',
+    color: '#fff',
+    weight: 2,
+    fillOpacity: 0.9,
+    statusRisiko: aset.status_risiko,
+  });
+  marker.bindPopup(`<b>${aset.nama_situs}</b><br>${aset.kategori}<br><span style="color:${warnaStatus[aset.status_risiko]}">${aset.status_risiko}</span>`);
+  semuaMarker.push(marker);
+});
+
+semuaMarker.forEach(m => clusterGroup.addLayer(m));
+map.addLayer(clusterGroup); // default: clustering aktif
+
+// ══════════ Heatmap Kerentanan ══════════
+const heatPoints = daftarAset.map(a => [a.latitude, a.longitude, bobotHeat[a.status_risiko] || 0.3]);
+const heatLayer = L.heatLayer(heatPoints, { radius: 30, blur: 25, maxZoom: 12,
+  gradient: { 0.2: '#16A34A', 0.5: '#D97706', 1.0: '#DC2626' } });
+
+window.toggleHeatmap = function (on) {
+  if (on) map.addLayer(heatLayer); else map.removeLayer(heatLayer);
+};
+
+window.toggleCluster = function (on) {
+  if (on) {
+    map.removeLayer(markersLayer);
+    map.addLayer(clusterGroup);
+  } else {
+    map.removeLayer(clusterGroup);
+    semuaMarker.forEach(m => markersLayer.addLayer(m));
+    map.addLayer(markersLayer);
+  }
+};
+
+// ══════════ Klik peta -> set titik pusat bencana + radius overlay ══════════
+let pusatMarker = null;
+let circleOverlay = null;
+
+map.on('click', function (e) {
+  const panel = Alpine.$data(document.querySelector('[x-data^="simulatorPanel"]'));
+  panel.lat = e.latlng.lat.toFixed(6);
+  panel.lon = e.latlng.lng.toFixed(6);
+
+  if (pusatMarker) map.removeLayer(pusatMarker);
+  if (circleOverlay) map.removeLayer(circleOverlay);
+
+  pusatMarker = L.marker(e.latlng).addTo(map).bindPopup('Titik Pusat Bencana').openPopup();
+  circleOverlay = L.circle(e.latlng, {
+    radius: panel.radius * 1000,
+    color: '#D97706',
+    fillColor: '#D97706',
+    fillOpacity: 0.15,
+  }).addTo(map);
+
+  document.querySelector('input[type=range]').addEventListener('input', (ev) => {
+    if (circleOverlay) circleOverlay.setRadius(ev.target.value * 1000);
+  });
+});
+</script>
+{% endblock %}

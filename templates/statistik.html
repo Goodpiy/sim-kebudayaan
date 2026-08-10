@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Statistik{% endblock %}
+
+{% block content %}
+<h1 class="text-2xl font-bold text-navy mb-5">Statistik & Laporan SPBE</h1>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+  <div class="glass rounded-2xl p-5 shadow-sm">
+    <h2 class="font-semibold text-navy mb-4">Sebaran Kerentanan per Provinsi</h2>
+    <div id="skeletonSebaran" class="space-y-2">
+      <div class="skeleton h-6 w-full"></div>
+      <div class="skeleton h-6 w-5/6"></div>
+      <div class="skeleton h-6 w-4/6"></div>
+      <div class="skeleton h-40 w-full mt-3"></div>
+    </div>
+    <canvas id="chartSebaran" height="220" class="hidden"></canvas>
+  </div>
+
+  <div class="glass rounded-2xl p-5 shadow-sm">
+    <h2 class="font-semibold text-navy mb-4">Distribusi Kategori Aset</h2>
+    <div id="skeletonKategori" class="flex items-center justify-center h-[220px]">
+      <div class="skeleton w-40 h-40 rounded-full"></div>
+    </div>
+    <canvas id="chartKategori" height="220" class="hidden"></canvas>
+  </div>
+
+  <div class="glass rounded-2xl p-5 shadow-sm lg:col-span-2">
+    <h2 class="font-semibold text-navy mb-4">Tren Simulasi Bulanan</h2>
+    <div id="skeletonTren" class="skeleton h-44 w-full"></div>
+    <canvas id="chartTren" height="180" class="hidden"></canvas>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+// Modul 10: Skeleton Loading - data chart di-fetch async lewat API,
+// skeleton ditampilkan sampai data siap, lalu canvas asli baru dimunculkan.
+
+function swapSkeletonToCanvas(skeletonId, canvasId) {
+  document.getElementById(skeletonId).classList.add('hidden');
+  document.getElementById(canvasId).classList.remove('hidden');
+}
+
+async function muatChartSebaran() {
+  try {
+    const res = await fetch("{{ url_for('api.api_chart_sebaran') }}");
+    const json = await res.json();
+    const data = json.success ? json.data : [];
+
+    swapSkeletonToCanvas('skeletonSebaran', 'chartSebaran');
+    new Chart(document.getElementById('chartSebaran'), {
+      type: 'bar',
+      data: {
+        labels: data.map(d => d.provinsi),
+        datasets: [
+          { label: 'Bahaya', data: data.map(d => d.bahaya), backgroundColor: '#DC2626' },
+          { label: 'Waspada', data: data.map(d => d.waspada), backgroundColor: '#D97706' },
+          { label: 'Aman', data: data.map(d => d.aman), backgroundColor: '#16A34A' },
+        ]
+      },
+      options: { responsive: true, scales: { x: { stacked: true }, y: { stacked: true } } }
+    });
+  } catch (e) {
+    document.getElementById('skeletonSebaran').innerHTML = '<p class="text-sm text-red-500">Gagal memuat data.</p>';
+  }
+}
+
+async function muatChartKategori() {
+  try {
+    const res = await fetch("{{ url_for('api.api_chart_distribusi') }}");
+    const json = await res.json();
+    const data = json.success ? json.data : [];
+
+    swapSkeletonToCanvas('skeletonKategori', 'chartKategori');
+    new Chart(document.getElementById('chartKategori'), {
+      type: 'pie',
+      data: {
+        labels: data.map(d => d.kategori),
+        datasets: [{ data: data.map(d => d.jumlah), backgroundColor: ['#0D9488', '#14B8A6', '#0F172A', '#D97706', '#1E293B'] }]
+      },
+      options: { responsive: true }
+    });
+  } catch (e) {
+    document.getElementById('skeletonKategori').innerHTML = '<p class="text-sm text-red-500">Gagal memuat data.</p>';
+  }
+}
+
+async function muatChartTren() {
+  try {
+    const res = await fetch("{{ url_for('api.api_chart_tren') }}");
+    const json = await res.json();
+    const data = json.success ? json.data : [];
+
+    swapSkeletonToCanvas('skeletonTren', 'chartTren');
+    new Chart(document.getElementById('chartTren'), {
+      type: 'line',
+      data: {
+        labels: data.map(d => d.bulan),
+        datasets: [{ label: 'Jumlah Simulasi', data: data.map(d => d.jumlah), borderColor: '#0D9488', tension: 0.3, fill: false }]
+      },
+      options: { responsive: true }
+    });
+  } catch (e) {
+    document.getElementById('skeletonTren').innerHTML = '<p class="text-sm text-red-500">Gagal memuat data.</p>';
+  }
+}
+
+// Jalankan semua fetch chart secara paralel saat halaman siap
+muatChartSebaran();
+muatChartKategori();
+muatChartTren();
+</script>
+{% endblock %}

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login | {{ INSTANSI_NAME }}</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'] },
+      colors: { navy: { DEFAULT: '#0F172A', light: '#1E293B' }, teal: { DEFAULT: '#0D9488', light: '#14B8A6' }, gold: { DEFAULT: '#D97706' } }
+    }}
+  }
+</script>
+<style>
+  body { font-family: 'Plus Jakarta Sans', sans-serif; }
+  .bg-pattern {
+    background: radial-gradient(circle at 20% 20%, rgba(13,148,136,0.25), transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(217,119,6,0.2), transparent 40%),
+                #0F172A;
+  }
+  .glass { background: rgba(255,255,255,0.08); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.12); }
+</style>
+</head>
+<body class="bg-pattern min-h-screen flex items-center justify-center p-4">
+
+<div class="w-full max-w-md">
+  <div class="text-center mb-6">
+    <div class="w-14 h-14 mx-auto rounded-xl bg-gradient-to-br from-teal to-teal-light flex items-center justify-center font-bold text-white text-lg shadow-lg mb-3">
+      SB
+    </div>
+    <h1 class="text-white font-bold text-xl">{{ APP_NAME }}</h1>
+    <p class="text-slate-400 text-xs mt-1">{{ INSTANSI_NAME }}</p>
+  </div>
+
+  <div class="glass rounded-2xl p-6 shadow-2xl">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="mb-4 space-y-2">
+          {% for category, message in messages %}
+          <div class="rounded-lg px-3 py-2.5 text-xs font-medium {{ 'bg-red-500/20 text-red-300 border border-red-500/30' if category == 'error' else 'bg-teal/20 text-teal-light border border-teal/30' }}">
+            {{ message }}
+          </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" class="space-y-4">
+      <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+      <div>
+        <label class="text-xs font-medium text-slate-300">Username</label>
+        <input type="text" name="username" required autofocus
+               class="w-full mt-1 rounded-lg bg-white/10 border-white/20 text-white text-sm placeholder-slate-500 focus:ring-teal focus:border-teal"
+               placeholder="Masukkan username">
+      </div>
+      <div>
+        <label class="text-xs font-medium text-slate-300">Password</label>
+        <input type="password" name="password" required
+               class="w-full mt-1 rounded-lg bg-white/10 border-white/20 text-white text-sm placeholder-slate-500 focus:ring-teal focus:border-teal"
+               placeholder="Masukkan password">
+      </div>
+      <button type="submit"
+              class="w-full bg-gradient-to-r from-teal to-teal-light text-white text-sm font-semibold py-2.5 rounded-lg shadow-md hover:opacity-90 transition">
+        Masuk ke Sistem
+      </button>
+    </form>
+  </div>
+
+  <p class="text-center text-slate-400 text-xs mt-4">
+    Belum punya akun?
+    <a href="{{ url_for('auth.register') }}" class="text-teal-light font-semibold hover:underline">Daftar Akun</a>
+  </p>
+
+  <p class="text-center text-slate-500 text-[11px] mt-3">
+    Sistem internal Pusdatin Kebudayaan — akses standar SPBE.
+  </p>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Tambah Aset{% endblock %}
+
+{% block content %}
+<h1 class="text-2xl font-bold text-navy mb-5">Tambah Aset Cagar Budaya</h1>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+  <form method="POST" enctype="multipart/form-data" class="lg:col-span-2 glass rounded-2xl p-5 shadow-sm space-y-4">
+    <div>
+      <label class="text-xs font-medium text-slate-500">Nama Situs *</label>
+      <input type="text" name="nama_situs" required class="w-full mt-1 rounded-lg border-slate-200 text-sm focus:ring-teal focus:border-teal">
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="text-xs font-medium text-slate-500">Kategori *</label>
+        <select name="kategori" required class="w-full mt-1 rounded-lg border-slate-200 text-sm focus:ring-teal focus:border-teal">
+          <option>Candi</option><option>Museum</option><option>Situs</option>
+          <option>Bangunan Cagar Budaya</option><option>Kawasan Adat</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs font-medium text-slate-500">Provinsi *</label>
+        <input type="text" name="provinsi" required class="w-full mt-1 rounded-lg border-slate-200 text-sm focus:ring-teal focus:border-teal">
+      </div>
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Kabupaten/Kota</label>
+      <input type="text" name="kabupaten" class="w-full mt-1 rounded-lg border-slate-200 text-sm focus:ring-teal focus:border-teal">
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="text-xs font-medium text-slate-500">Latitude *</label>
+        <input type="text" id="latitude" name="latitude" required readonly class="w-full mt-1 rounded-lg border-slate-200 text-sm bg-slate-50">
+      </div>
+      <div>
+        <label class="text-xs font-medium text-slate-500">Longitude *</label>
+        <input type="text" id="longitude" name="longitude" required readonly class="w-full mt-1 rounded-lg border-slate-200 text-sm bg-slate-50">
+      </div>
+    </div>
+    <p class="text-[11px] text-slate-400">Klik peta di samping untuk memilih koordinat lokasi.</p>
+
+    <div>
+      <label class="text-xs font-medium text-slate-500">Deskripsi</label>
+      <textarea name="deskripsi" rows="3" class="w-full mt-1 rounded-lg border-slate-200 text-sm focus:ring-teal focus:border-teal"></textarea>
+    </div>
+    <div>
+      <label class="text-xs font-medium text-slate-500">Foto (maks. 2MB)</label>
+      <input type="file" name="foto" accept=".png,.jpg,.jpeg,.webp" class="w-full mt-1 text-sm">
+    </div>
+
+    <button type="submit" class="w-full bg-teal text-white text-sm font-semibold py-2.5 rounded-lg shadow-md hover:opacity-90">
+      Simpan Aset
+    </button>
+  </form>
+
+  <div class="glass rounded-2xl p-2 shadow-sm h-fit">
+    <div id="picker-map" class="w-full h-[420px] rounded-xl"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const pickerMap = L.map('picker-map').setView([-2.5, 118.0], 5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors',
+}).addTo(pickerMap);
+
+let pickerMarker = null;
+pickerMap.on('click', function (e) {
+  document.getElementById('latitude').value = e.latlng.lat.toFixed(6);
+  document.getElementById('longitude').value = e.latlng.lng.toFixed(6);
+  if (pickerMarker) pickerMap.removeLayer(pickerMarker);
+  pickerMarker = L.marker(e.latlng).addTo(pickerMap);
+});
+</script>
+{% endblock %}

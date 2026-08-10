@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Katalog Aset{% endblock %}
+
+{% block content %}
+<div x-data="katalogPage()">
+
+<div class="flex items-center justify-between mb-5">
+  <div>
+    <h1 class="text-2xl font-bold text-navy">Katalog Cagar Budaya</h1>
+    <p class="text-slate-500 text-sm">{{ daftar_aset|length }} aset terdaftar</p>
+  </div>
+  <div class="flex items-center gap-2">
+    <button x-show="terpilih.length > 0" x-cloak @click="batchExport()" :disabled="exporting"
+            class="flex items-center gap-2 bg-gold text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-md hover:opacity-90 disabled:opacity-50">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M7 10l5 5 5-5M12 15V3" />
+      </svg>
+      <span x-show="!exporting">Export SOP (<span x-text="terpilih.length"></span> aset)</span>
+      <span x-show="exporting">Membuat ZIP...</span>
+    </button>
+    {% if logged_in_user and logged_in_user.role == 'admin' %}
+    <a href="{{ url_for('asset.tambah') }}" class="bg-teal text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-md hover:opacity-90">
+      + Tambah Aset
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<form method="GET" class="glass rounded-2xl p-4 mb-5 grid grid-cols-1 md:grid-cols-4 gap-3">
+  <input type="text" name="q" value="{{ filter_q }}" placeholder="Cari nama situs..."
+         class="rounded-lg border-slate-200 text-sm focus:ring-teal focus:border-teal">
+  <select name="status" class="rounded-lg border-slate-200 text-sm focus:ring-teal focus:border-teal">
+    <option value="">Semua Status</option>
+    {% for s in ['Aman', 'Waspada', 'Bahaya'] %}
+    <option value="{{ s }}" {{ 'selected' if filter_status == s }}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <select name="provinsi" class="rounded-lg border-slate-200 text-sm focus:ring-teal focus:border-teal">
+    <option value="">Semua Provinsi</option>
+    {% for p in daftar_provinsi %}
+    <option value="{{ p }}" {{ 'selected' if filter_provinsi == p }}>{{ p }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="bg-navy text-white text-sm font-semibold rounded-lg hover:opacity-90">Terapkan Filter</button>
+</form>
+
+{% if daftar_aset %}
+<label class="flex items-center gap-2 mb-3 text-xs text-slate-500 cursor-pointer w-fit">
+  <input type="checkbox" @change="pilihSemua($event.target.checked)" class="accent-teal w-4 h-4">
+  Pilih semua ({{ daftar_aset|length }} aset) untuk Report Builder
+</label>
+{% endif %}
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+  {% for aset in daftar_aset %}
+  <div class="glass rounded-2xl p-4 shadow-sm hover:shadow-md transition relative">
+    <label class="absolute top-3 right-3 z-10">
+      <input type="checkbox" value="{{ aset.id }}" @change="toggleAset({{ aset.id }}, $event.target.checked)"
+             :checked="terpilih.includes({{ aset.id }})" class="accent-teal w-4 h-4">
+    </label>
+    <div class="flex justify-between items-start mb-2 pr-6">
+      <h3 class="font-semibold text-navy text-sm">{{ aset.nama_situs }}</h3>
+    </div>
+    <span class="inline-block mb-2 px-2 py-0.5 rounded-full text-[10px] font-semibold {{ 'badge-bahaya' if aset.status_risiko == 'Bahaya' else 'badge-waspada' if aset.status_risiko == 'Waspada' else 'badge-aman' }}">
+      {{ aset.status_risiko }}
+    </span>
+    <p class="text-xs text-slate-500 mb-1">{{ aset.kategori }}</p>
+    <p class="text-xs text-slate-400 mb-3">{{ aset.provinsi }}{% if aset.kabupaten %}, {{ aset.kabupaten }}{% endif %}</p>
+    <a href="{{ url_for('asset.detail', asset_id=aset.id) }}" class="text-teal text-xs font-semibold hover:underline">Lihat Detail →</a>
+  </div>
+  {% else %}
+  <p class="text-slate-400 text-sm col-span-full text-center py-10">Tidak ada aset yang cocok dengan filter.</p>
+  {% endfor %}
+</div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function katalogPage() {
+  return {
+    terpilih: [],
+    exporting: false,
+
+    toggleAset(id, checked) {
+      if (checked) {
+        if (!this.terpilih.includes(id)) this.terpilih.push(id);
+      } else {
+        this.terpilih = this.terpilih.filter(x => x !== id);
+      }
+    },
+
+    pilihSemua(checked) {
+      const semuaId = {{ daftar_aset | map(attribute='id') | list | tojson }};
+      this.terpilih = checked ? [...semuaId] : [];
+    },
+
+    async batchExport() {
+      if (this.terpilih.length === 0) return;
+      this.exporting = true;
+      try {
+        const res = await fetch("{{ url_for('asset.batch_export_sop') }}", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ asset_ids: this.terpilih }),
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.error || 'Gagal membuat batch export', 'error');
+          return;
+        }
+
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'SOP_Batch.zip';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+
+        showToast(`Berhasil export ${this.terpilih.length} dokumen SOP`);
+      } catch (e) {
+        showToast('Gagal terhubung ke server', 'error');
+      } finally {
+        this.exporting = false;
+      }
+    }
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ aset.nama_situs }}{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-5">
+  <div>
+    <h1 class="text-2xl font-bold text-navy">{{ aset.nama_situs }}</h1>
+    <p class="text-slate-500 text-sm">{{ aset.kategori }} — {{ aset.provinsi }}{% if aset.kabupaten %}, {{ aset.kabupaten }}{% endif %}</p>
+  </div>
+  <a href="{{ url_for('asset.export_pdf', asset_id=aset.id) }}"
+     class="bg-gold text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-md hover:opacity-90">
+    ⬇ Export SOP PDF
+  </a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+  <div class="lg:col-span-2 glass rounded-2xl p-5 shadow-sm">
+    <h2 class="font-semibold text-navy mb-3">Informasi Aset</h2>
+    <dl class="grid grid-cols-2 gap-y-3 text-sm">
+      <dt class="text-slate-500">Status Risiko</dt>
+      <dd><span class="px-2 py-0.5 rounded-full text-xs font-semibold {{ 'badge-bahaya' if aset.status_risiko == 'Bahaya' else 'badge-waspada' if aset.status_risiko == 'Waspada' else 'badge-aman' }}">{{ aset.status_risiko }}</span></dd>
+      <dt class="text-slate-500">Koordinat</dt>
+      <dd>{{ aset.latitude }}, {{ aset.longitude }}</dd>
+      <dt class="text-slate-500">Terakhir Diperbarui</dt>
+      <dd>{{ aset.updated_at }}</dd>
+    </dl>
+    {% if aset.deskripsi %}
+    <div class="mt-4 pt-4 border-t border-slate-200">
+      <p class="text-slate-600 text-sm leading-relaxed">{{ aset.deskripsi }}</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="glass rounded-2xl p-5 shadow-sm">
+    <h2 class="font-semibold text-navy mb-3">Simulasi Terakhir</h2>
+    {% if simulasi %}
+    <dl class="space-y-2 text-sm">
+      <div class="flex justify-between"><dt class="text-slate-500">Jenis Bencana</dt><dd>{{ simulasi.jenis_bencana }}</dd></div>
+      <div class="flex justify-between"><dt class="text-slate-500">Radius</dt><dd>{{ simulasi.radius_km }} km</dd></div>
+      <div class="flex justify-between"><dt class="text-slate-500">Indeks Kerentanan</dt><dd>{{ simulasi.indeks_kerentanan }}</dd></div>
+    </dl>
+    {% else %}
+    <p class="text-slate-400 text-sm">Belum ada simulasi untuk aset ini.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
