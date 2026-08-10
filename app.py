@@ -79,7 +79,11 @@ def _has_404_template():
     return os.path.exists(os.path.join("templates", "errors", "404.html"))
 
 
+# === TAMBAHAN UNTUK VERCEL ===
+# Ekspor instance app di tingkat paling luar (top-level) agar dibaca Vercel
+app = create_app("production")
+
+
 if __name__ == "__main__":
-    app = create_app("development")
-    # threaded=True + debug=False disarankan di laptop low-spec agar tetap responsif
+    # Untuk pengujian lokal
     app.run(host="127.0.0.1", port=5000, debug=True)
